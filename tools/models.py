@@ -45,14 +45,14 @@ for y,r in [(-.42,.09),(-.28,.6),(-.09,.79),(.14,.84),(.48,.965),(.8,1), (1.03,.
 tooth=rings('Molar',rows,white);active(tooth)
 for side in [-1,1]:
  for z in [-1,1]:
-  length=1.53+.12*side+.12*z
-  o=lathe('Root',[(-length*h,r) for h,r in [(1,.02),(.97,.09),(.85,.16),(.61,.24),(.36,.33),(.14,.407),(-.09,.45),(-.24,.32)]],white,lambda x,y,w:(x+side*(.35-.26*y+.025*sin(y*5)),y,w+z*(.29-.145*y)),40)
+  length=1.39+.05*side-.12*z
+  o=lathe('Root',[(-length*h,r) for h,r in [(1,.02),(.97,.09),(.85,.16),(.61,.24),(.36,.33),(.14,.407),(-.09,.45),(-.24,.32)]],white,lambda x,y,w:(x+side*(.35-.16*y+.025*sin(y*5)),y,w+z*(.29-.145*y)),40)
   o.select_set(True)
 b.ops.object.join()
 tooth.data.remesh_voxel_size=.034
 b.ops.object.voxel_remesh()
 mod(tooth,'SMOOTH',factor=.85,iterations=26)
-mod(tooth,'DECIMATE',ratio=.34)
+mod(tooth,'DECIMATE',ratio=.18)
 for p in tooth.data.polygons:p.use_smooth=True
 lathe('Implant',[(-1.32,.08),(-1.25,.17),(-1,.22),(.39,.31),(.42,.372),(.52,.38),(.54,.36),(.57,.32),(.62,.23),(.7,.235),(.74,.29),(1.23,.226),(1.28,.19),(1.28,.11),(1,.11)],steel)
 rows=[]
@@ -66,8 +66,11 @@ lathe('Frame',[(-.095,.56),(-.06,.62),(.058,.62),(.086,.598),(.086,.56),(.04,.55
 lathe('Reflection',[(.05,.555),(.078,.558)],glass,axial,96)
 lathe('Handle',[(-2.28,.045),(-2.23,.118),(-.51,.118),(-.46,.103),(-.43,.078),(-.11,.055),(.24,.043)],steel)
 for i in range(16):lathe('Grip',[(-1.17+i*.041+h,r) for h,r in [(0,.117),(.009,.124),(.025,.118)]],glass,n=32)
-for i in range(2):
- o=lathe('Veneer',[(-.64,.35),(-.61,.456),(-.45,.49),(.26,.465),(.52,.385),(.66,.21),(.68,.05)],warm,lambda x,y,z:(x+i*.99-.49,y+.18*i,z*.34-.45*x*x))
+# Separate ceramic crown on the implant abutment
+o=lathe('ImplantCrown',[(.67,.31),(.73,.48),(.94,.59),(1.38,.66),(1.66,.48),(1.7,.25),(1.59,.07)],white,lambda x,y,z:(x,y+.10*sin(x*6)*sin(z*6)*max(0,y-1),z))
+mod(o,'SUBSURF',levels=1)
+for i in range(4):
+ o=lathe('Veneer',[(-.64,.35),(-.61,.456),(-.45,.49),(.26,.465),(.52,.385),(.66,.21),(.68,.05)],warm,lambda x,y,z:(x+i*1.03-1.545,y+.11*(i-1.5)**2,z*.34-.45*x*x-.11*(i-1.5)**2))
  mod(o,'SUBSURF',levels=2)
 # Separate crowns and matching tray
 for i in range(-6,7):
@@ -95,11 +98,11 @@ for base in [True,False]:
  rings('ArchBase' if base else 'TrayEdge',rows,gum if base else plastic)
 # Ribbon cross section around a spiral. Runtime morphs the path.
 rows=[]
-for i in range(301):
- t=i/300
+for i in range(181):
+ t=i/180
  rows.append([(1.56*cos(10*t),2*t-1+.23*cos(a),1.56*sin(10*t)+.024*sin(a)) for a in angles(16)])
 band=rings('Ribbon',rows,pink,False)
 uv=band.data.uv_layers.new()
 for loop in band.data.loops:
- i,j=divmod(loop.vertex_index,16);uv.data[loop.index].uv=(i/300,j/16)
+ i,j=divmod(loop.vertex_index,16);uv.data[loop.index].uv=(i/180,j/16)
 b.ops.export_scene.gltf(filepath=os.path.abspath('public/dentist.glb'),export_format='GLB',export_animations=False)

@@ -123,10 +123,6 @@ function init() {
       }),
   );
   navigation(track);
-  if (!window.WebGL2RenderingContext) {
-    document.body.classList.add("fallback");
-    return;
-  }
   import("./scene")
     .then((m) => m.start(track))
     .catch((err) => {

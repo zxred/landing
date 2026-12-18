@@ -564,7 +564,7 @@ i {
 section:focus {
   outline: none;
 }
-@media (min-width: 761px) and (max-width: 1140px) {
+@media (min-width: 761px) and (max-width: 1220px) {
   aside {
     bottom: 1.6%;
     right: 1%;
@@ -585,12 +585,6 @@ section:focus {
   width: 34px;
   height: 40px;
   font-size: 21px;
-}
-@media (min-width: 1051px) and (max-width: 1220px) {
-  aside {
-    right: 2%;
-    bottom: 14%;
-  }
 }
 @media (max-width: 760px) {
   body:has(aside:not([hidden])) #pause {
@@ -669,5 +663,13 @@ form * {
     100% {
       opacity: 1;
     }
+  }
+}
+.pill span {
+  will-change: transform;
+}
+@media (min-width: 761px) {
+  h1 {
+    font-size: min(23.4vw, 36vh);
   }
 }

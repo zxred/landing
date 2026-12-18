@@ -91,7 +91,25 @@ export async function models() {
       m.side = T.DoubleSide;
       m.color.set(0xff6792);
       m.transparent = true;
-      m.opacity = 0.76;
+      m.opacity = 0.39;
+      m.onBeforeCompile = (s) => {
+        s.vertexShader =
+          "varying float across;\n" +
+          s.vertexShader.replace(
+            "#include <begin_vertex>",
+            "#include <begin_vertex>\nacross=cos(uv.y*6.2831853);",
+          );
+        s.fragmentShader =
+          "varying float across;\n" +
+          s.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `float edge=smoothstep(.87,.98,abs(across));
+        diffuseColor.a+=edge*.5;
+        outgoingLight=mix(outgoingLight,vec3(.97,.046,.128),edge);
+        outgoingLight+=vec3(.75)*smoothstep(.97,.999,abs(across));
+        #include <opaque_fragment>`,
+          );
+      };
       m.depthWrite = false;
       m.roughness = 0.19;
       m.transmission = 0.23;
@@ -134,6 +152,39 @@ export async function models() {
   const g = band.geometry,
     pos = g.attributes.position,
     uv = g.attributes.uv;
+  // Top loop behind the crown, front sweep, return around the roots.
+  const path = new T.CatmullRomCurve3(
+    [
+      [-0.72, 0.8, -1.2],
+      [-0.18, 1.58, -0.8],
+      [0.72, 1.72, -0.3],
+      [1.44, 1.44, 0.05],
+      [1.52, 1.02, 0.08],
+      [1.12, 0.64, -0.75],
+      [0.05, 0.41, -1.27],
+      [-1.09, 0.59, -0.93],
+      [-1.52, 0.45, -0.27],
+      [-1.44, 0.21, 0.56],
+      [-1, 0.17, 1.08],
+      [-0.25, -0.06, 1.24],
+      [0.65, -0.48, 1.13],
+      [1.32, -0.73, 0.52],
+      [1.31, -1.09, -0.21],
+      [0.62, -1.23, -0.89],
+      [-0.48, -1.27, -0.78],
+      [-1.03, -1.28, 0.05],
+      [-0.78, -1.51, 0.75],
+      [0.14, -1.68, 1],
+      [0.94, -1.59, 0.81],
+    ].map((p) => new T.Vector3(...p)),
+  );
+  const segments = 180;
+  const samples = path.getPoints(segments);
+  const sides = Array.from(uv.array as Float32Array, (_, i) =>
+    i % 2
+      ? Math.sin(uv.getY(i >> 1) * Math.PI * 2)
+      : Math.cos(uv.getY(i >> 1) * Math.PI * 2),
+  );
   function ribbon(
     time: number,
     mix: number,
@@ -141,39 +192,38 @@ export async function models() {
     reveal: number,
     energy: number,
   ) {
-    const phase = 0.22 * Math.sin(time * 0.72) + energy * 0.6;
+    const twist = (0.24 * Math.sin(time * 1.03) + energy * 0.75) * (1 - mix);
+    const cs = Math.cos(twist),
+      sn = Math.sin(twist);
     for (let j = 0; j < pos.count; j++) {
       const u = uv.getX(j),
-        v = uv.getY(j) * Math.PI * 2;
-      const a = (Math.min(u, reveal) - 0.5) * 9.1;
-      const t = a + phase * (1 - mix),
-        tail = Math.max(0, Math.abs(a) - 2.5) ** 2;
-      const r = 1.79 + 0.046 * Math.sin(v) + 0.08 * Math.sin(2 * t + time);
-      const x = r * Math.sin(t) - Math.sign(a) * tail * 0.062;
-      const y =
-        0.235 * a +
-        0.255 * Math.cos(v) +
-        0.19 * Math.sin(1.45 * a + time * 0.62) +
-        0.14 * Math.sin(t) +
-        tail * 0.033 * Math.sign(a);
+        point = samples[Math.round(u * segments)];
+      const taper = Math.min(1, Math.sqrt(Math.min(u, 1 - u) * 13));
+      const wave = time * 1.56 + u * 14;
+      const width = sides[2 * j] * 0.135 * taper;
+      const x =
+        point.x * cs +
+        point.z * sn +
+        0.038 * Math.cos(wave) +
+        width *
+          (0.32 * Math.sin(13 * u + 0.34 * Math.cos(time)) +
+            0.66 * Math.cos(u * 14.5));
+      const y = point.y + width + 0.085 * Math.sin(wave);
       const z =
-        r * 0.79 * Math.cos(t) +
-        0.145 * Math.cos(v) * Math.sin(t * 1.5 + time * 0.56) +
-        tail * 0.24;
+        point.z * cs -
+        point.x * sn +
+        0.024 * sides[2 * j + 1] * taper +
+        width * 0.92 * Math.sin(wave + 1);
       pos.setXYZ(
         j,
-        T.MathUtils.lerp(x, a * 0.435, mix),
-        T.MathUtils.lerp(
-          y,
-          level + 0.095 * Math.cos(v) + 0.035 * Math.sin(a + time),
-          mix,
-        ),
-        T.MathUtils.lerp(z, 1.14 + 0.025 * Math.sin(v) - a * a * 0.014, mix),
+        T.MathUtils.lerp(x, (u - 0.5) * 3.58, mix),
+        T.MathUtils.lerp(y, level + width * 0.7 + 0.025 * Math.sin(wave), mix),
+        T.MathUtils.lerp(z, 1.19 + 0.023 * sides[2 * j + 1], mix),
       );
     }
     pos.needsUpdate = true;
     g.computeVertexNormals();
-    g.setDrawRange(0, Math.floor(clamp(reveal) * 300) * 16 * 6);
+    g.setDrawRange(0, Math.floor(clamp(reveal) * segments) * 16 * 6);
   }
   return { groups, band, tooth, ribbon, age, split };
 }

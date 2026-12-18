@@ -23,9 +23,9 @@ export class Spring {
 }
 export function jelly(el: HTMLElement) {
   const face = el.querySelector("span")!,
-    grow = new Spring(0, 390, 19),
-    x = new Spring(),
-    y = new Spring();
+    grow = new Spring(0, 520, 23),
+    x = new Spring(0, 840, 39),
+    y = new Spring(0, 840, 39);
   let down = false,
     dx = 0,
     dy = 0,
@@ -37,23 +37,16 @@ export function jelly(el: HTMLElement) {
     const s = grow.step(+down, dt),
       a = x.step(dx, dt),
       b = y.step(dy, dt);
-    face.style.transform =
-      "translate(" +
-      a * 6 +
-      "px," +
-      (b * 4 + Math.min(s, 0) * 15) +
-      "px) scale(" +
-      (1 + s * 0.105 + Math.abs(a) * 0.06) +
-      "," +
-      (1 + s * 0.075 + Math.abs(b) * 0.04) +
-      ") rotate(" +
-      a * 3 +
-      "deg) skewX(" +
-      b * 4 +
-      "deg)";
+    paint(s, a, b);
     if (
       down ||
-      Math.abs(s) + Math.abs(a) + Math.abs(b) + Math.abs(grow.v) > 0.002
+      Math.abs(s) +
+        Math.abs(a) +
+        Math.abs(b) +
+        Math.abs(grow.v) +
+        Math.abs(dx) +
+        Math.abs(dy) >
+        0.002
     )
       frame = requestAnimationFrame(tick);
     else {
@@ -61,32 +54,63 @@ export function jelly(el: HTMLElement) {
       face.style.transform = "";
     }
   }
+  function paint(s: number, a: number, b: number) {
+    face.style.transform =
+      "translate(" +
+      a * 16 +
+      "px," +
+      (b * 9 + Math.min(s, 0) * 15) +
+      "px) scale(" +
+      (1 + s * 0.125 + Math.abs(a) * 0.1) +
+      "," +
+      (1 + s * 0.075 + Math.abs(b) * 0.04) +
+      ") rotate(" +
+      a * 4 +
+      "deg) skewX(" +
+      b * 4 +
+      "deg)";
+  }
   function move(e: PointerEvent) {
-    if (!down) return;
+    if (reduced.matches || (!down && e.pointerType !== "mouse")) return;
     const rect = el.getBoundingClientRect(),
       u = clamp((e.clientX - rect.x) / rect.width),
       v = clamp((e.clientY - rect.y) / rect.height);
     face.style.setProperty("--x", 100 * u + "%");
     face.style.setProperty("--y", 100 * v + "%");
     if (e.pointerType !== "touch") {
-      dx = 2 * u - 1;
-      dy = 2 * v - 1;
+      dx = (2 * u - 1) * (down ? 1 : 0.32);
+      dy = (2 * v - 1) * (down ? 1 : 0.32);
+      if (down) {
+        x.x += (dx - x.x) * 0.62;
+        y.x += (dy - y.x) * 0.62;
+        paint(grow.x, x.x, y.x);
+      }
+      wake();
     }
   }
+  function wake() {
+    if (!frame) {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  el.onpointerleave = () => {
+    if (!down) dx = dy = 0;
+  };
   el.onpointerdown = (e) => {
     if (reduced.matches || e.button !== 0) return;
     el.setPointerCapture(e.pointerId);
     down = true;
     move(e);
-    grow.v = 9;
-    if (!frame) {
-      last = performance.now();
-      frame = requestAnimationFrame(tick);
-    }
+    grow.v = 12;
+    wake();
   };
   el.onpointermove = move;
-  el.onlostpointercapture = el.onpointercancel = () => {
-    down = false;
-    dx = dy = 0;
-  };
+  el.onpointerup =
+    el.onlostpointercapture =
+    el.onpointercancel =
+      () => {
+        down = false;
+        dx = dy = 0;
+      };
 }

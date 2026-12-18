@@ -6,30 +6,43 @@ const lerp = T.MathUtils.lerp,
   ease = (x: number) => T.MathUtils.smoothstep(x, 0, 1);
 type Pose = [number, number, number, number, number, number];
 export async function start(track: (e: string, v?: string) => void) {
-  const canvas = document.querySelector("canvas")!,
+  let canvas = document.querySelector("canvas")!,
     dialog = document.querySelector("dialog")!;
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    alpha: true,
-    antialias: true,
-  });
-  const gl = renderer.getContext() as WebGL2RenderingContext;
-  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true });
+  const info = gl?.getExtension("WEBGL_debug_renderer_info");
   const software =
-    !!info &&
-    /swiftshader|llvmpipe|software/i.test(
-      gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
-    );
-  let pending: WebGLSync | null = null;
-  renderer.transmissionResolutionScale = 0.42;
+    !gl ||
+    (!!info &&
+      /swiftshader|llvmpipe|software/i.test(
+        gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+      ));
+  if (gl && software) {
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
+    canvas.replaceWith(fresh);
+    canvas = fresh;
+  }
+  const renderer = software
+    ? null
+    : new T.WebGLRenderer({
+        canvas,
+        context: gl!,
+        alpha: true,
+        antialias: true,
+      });
+  if (renderer) renderer.transmissionResolutionScale = 0.42;
+  document.body.dataset.renderer = software ? "cpu" : "webgl";
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 6000);
   camera.position.z = 3000;
-  studio(scene);
+  if (renderer) studio(scene);
   const { groups, band, tooth, ribbon, age, split } = await models();
   scene.add(...groups);
+  const cpu = software
+    ? (await import("./software")).softwareRenderer(canvas, age, split)
+    : null;
   // Avoid a second full scene pass on devices with limited fill rate.
-  if (software || matchMedia("(max-width:760px)").matches) {
+  if (matchMedia("(max-width:760px)").matches) {
     scene.traverse((o) => {
       if (o instanceof T.Mesh && o.material.transmission) {
         o.material.transmission = 0;
@@ -45,13 +58,13 @@ export async function start(track: (e: string, v?: string) => void) {
     w = 0,
     h = 0,
     stops: number[] = [],
-    paused = false,
+    paused = reduced.matches,
     selected = -1,
     rx = 0,
     ry = 0;
   const pause = document.querySelector("#pause")!;
-  pause.addEventListener("click", () => {
-    paused = !paused;
+  function setPaused(value: boolean) {
+    paused = value;
     pause.setAttribute("aria-pressed", String(paused));
     pause.setAttribute(
       "aria-label",
@@ -61,7 +74,10 @@ export async function start(track: (e: string, v?: string) => void) {
     pause.innerHTML = paused
       ? '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 1L15 8L3 15Z"/></svg>'
       : '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 2h3v12H4zm5 0h3v12H9z"/></svg>';
-  });
+  }
+  setPaused(paused);
+  pause.addEventListener("click", () => setPaused(!paused));
+  reduced.addEventListener("change", () => setPaused(reduced.matches));
   function resize() {
     dirty = true;
     w = innerWidth;
@@ -74,10 +90,11 @@ export async function start(track: (e: string, v?: string) => void) {
       bottom: -h / 2,
     });
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(
-      Math.min(devicePixelRatio, software ? 0.85 : mobile.matches ? 1.2 : 1.6),
+    cpu?.resize(w, h);
+    renderer?.setPixelRatio(
+      Math.min(devicePixelRatio, mobile.matches ? 1.2 : 1.6),
     );
-    renderer.setSize(w, h);
+    renderer?.setSize(w, h);
   }
   resize();
   addEventListener("resize", resize);
@@ -102,7 +119,7 @@ export async function start(track: (e: string, v?: string) => void) {
         el,
         x: new Spring(0, 115, 14),
         y: new Spring(0, 115, 14),
-        tilt: new Spring(),
+        tilt: new Spring(0, 460, 32),
         cx: 0,
         cy: 0,
         delay: -1,
@@ -116,7 +133,7 @@ export async function start(track: (e: string, v?: string) => void) {
     pointerY = e.clientY;
     if (
       e.pointerType === "touch" ||
-      e.timeStamp - stamp < 165 ||
+      e.timeStamp - stamp < 115 ||
       scrollY > h * 0.25 ||
       dialog.open
     )
@@ -126,9 +143,9 @@ export async function start(track: (e: string, v?: string) => void) {
       const dx = n.cx - pointerX,
         dy = n.cy - pointerY,
         d = Math.hypot(dx, dy),
-        force = 260 * clamp(1 - d / 310);
-      if (d < 310 && d > 0 && n.delay < 0) {
-        n.delay = d / 1150;
+        force = 380 * clamp(1 - d / 340);
+      if (d < 340 && d > 0 && n.delay < 0) {
+        n.delay = d / 1650;
         n.forceX = (force * dx) / d;
         n.forceY = (force * dy) / d;
       }
@@ -193,18 +210,13 @@ export async function start(track: (e: string, v?: string) => void) {
     const elapsedSeconds = (now - last) / 1000,
       dt = Math.min(0.06, elapsedSeconds),
       m = mobile.matches,
-      still = reduced.matches || paused;
+      still = paused;
     if (
       document.hidden ||
       scrollY >= footer.offsetTop ||
-      dt < (m ? 1 / 45 : 1 / 90)
+      dt < (m ? 1 / 61 : 1 / 100)
     )
       return;
-    if (pending) {
-      if (gl.clientWaitSync(pending, 0, 0) === gl.TIMEOUT_EXPIRED) return;
-      gl.deleteSync(pending);
-      pending = null;
-    }
     last = now;
     if (!still) time += Math.min(0.1, elapsedSeconds);
     elapsed = still ? 10 : elapsed + elapsedSeconds;
@@ -234,47 +246,40 @@ export async function start(track: (e: string, v?: string) => void) {
     const active = zoom.step(+dialog.open, dt);
     if (active < 0.001 && !dialog.open) selected = -1;
     const unit = Math.min(w, h),
-      u = m ? Math.min(0.192 * w, 0.103 * h) : Math.min(0.123 * w, 0.141 * h);
+      u = m ? Math.min(0.165 * w, 0.108 * h) : Math.min(0.139 * w, 0.14 * h);
     const hero: Pose[] = [
+      [0.5, m ? 0.522 : 0.563, u, 0, 0, 0],
       [
-        0.5,
-        m ? Math.min(0.54, Math.max(0.504, 0.29 + (0.39 * w) / h)) : 0.545,
-        u,
-        0,
-        0,
-        0,
-      ],
-      [
-        m ? 0.146 : 0.108,
-        m ? Math.min(0.395, Math.max(0.342, 0.15 + (0.327 * w) / h)) : 0.48,
-        unit * (m ? 0.073 : 0.087),
+        m ? 0.154 : 0.242,
+        m ? 0.679 : 0.707,
+        unit * (m ? 0.073 : 0.076),
         0.16,
         -0.3,
-        -0.54,
-      ],
-      [
-        m ? 0.84 : 0.9,
-        m ? Math.min(0.395, Math.max(0.35, 0.15 + (0.327 * w) / h)) : 0.494,
-        unit * (m ? 0.078 : 0.092),
-        -0.21,
-        -0.35,
-        0.67,
-      ],
-      [
-        m ? 0.823 : 0.775,
-        m ? 0.698 : 0.731,
-        unit * (m ? 0.072 : 0.083),
-        0.33,
-        -0.46,
-        -0.34,
-      ],
-      [
-        m ? 0.223 : 0.236,
-        m ? 0.72 : 0.717,
-        unit * (m ? 0.044 : 0.036),
-        0.62,
         0.39,
-        -0.32,
+      ],
+      [
+        m ? 0.838 : 0.76,
+        m ? 0.668 : 0.68,
+        unit * (m ? 0.079 : 0.081),
+        -0.22,
+        0.48,
+        -0.62,
+      ],
+      [
+        m ? 0.84 : 0.885,
+        m ? 0.352 : 0.523,
+        unit * (m ? 0.055 : 0.061),
+        0.22,
+        -0.38,
+        0.95,
+      ],
+      [
+        m ? 0.18 : 0.128,
+        m ? 0.349 : 0.544,
+        unit * (m ? 0.04 : 0.032),
+        0.52,
+        0.19,
+        0.59,
       ],
     ];
     const top = (k: number) =>
@@ -323,9 +328,9 @@ export async function start(track: (e: string, v?: string) => void) {
     if (band.visible)
       ribbon(time, comparison, bend, ease((elapsed - 0.19) / 1.28), energy);
     tooth.rotation.set(
-      0.22 * (1 - comparison - jaw),
-      0.32 * (1 - comparison - jaw),
-      -0.31 * (1 - comparison - jaw),
+      0.105 * (1 - comparison - jaw),
+      0.255 * (1 - comparison - jaw),
+      -0.045 * (1 - comparison - jaw),
     );
     for (let i = 0; i < groups.length; i++) {
       const object = groups[i],
@@ -334,7 +339,7 @@ export async function start(track: (e: string, v?: string) => void) {
       let [x, y, k, r, t, z] = a;
       const phase = still
         ? 0
-        : Math.sin(time * (0.84 + i * 0.12) + i * 2) * (1 - jaw);
+        : Math.sin(time * (1.25 + i * 0.147) + i * 2) * (1 - jaw);
       let intro = clamp((elapsed - (i ? 0.28 + i * 0.115 : 0)) / 0.92);
       const spring = still
         ? 1
@@ -377,7 +382,7 @@ export async function start(track: (e: string, v?: string) => void) {
         }
       }
       let cx = x * w,
-        cy = y * h + offset + (still ? 0 : phase * 7);
+        cy = y * h + offset + (still ? 0 : phase * (m ? 6 : 11));
       if (!i) {
         base = cy;
         size = k;
@@ -390,23 +395,31 @@ export async function start(track: (e: string, v?: string) => void) {
           n.x.v += n.forceX;
           n.y.v += n.forceY;
         }
-        const hit = k * [3.88, 2.1, 3.02, 2.02, 6.45][i];
+        const hit = k * [3.88, 2.1, 3.52, 4.12, 7.4][i];
         const over =
           !still &&
           scroll < h * 0.3 &&
           Math.hypot(pointerX - cx, pointerY - cy) < hit * 0.58;
         const tilt = n.tilt.step(+over, dt);
-        cx += n.x.step(0, dt);
-        cy += n.y.step(0, dt);
-        t += tilt * clamp((pointerX - cx) / hit, -0.6, 0.6) * 0.6;
-        r += tilt * clamp((pointerY - cy) / hit, -0.6, 0.6) * 0.6;
+        const follow =
+          !still && scroll < h * 0.35 && !dialog.open && pointerX >= 0
+            ? 1 - flight
+            : 0;
+        const followX = follow * clamp((pointerX / w - 0.5) * 2, -1, 1);
+        const followY = follow * clamp((pointerY / h - 0.5) * 2, -1, 1);
+        cx += n.x.step(followX * (m ? 5 : i ? 13 : 22), dt);
+        cy += n.y.step(followY * (i ? 12 : 19), dt);
+        t +=
+          followX * 0.19 + tilt * clamp((pointerX - cx) / hit, -0.6, 0.6) * 0.6;
+        r +=
+          followY * 0.14 + tilt * clamp((pointerY - cy) / hit, -0.6, 0.6) * 0.6;
         n.el.hidden = s > 0.09 || trip >= 0;
         if (!n.el.hidden)
           Object.assign(n.el.style, {
             left: cx + "px",
             top: cy + scroll + "px",
             width: hit + "px",
-            height: hit * (i === 4 ? 0.57 : i === 1 ? 1.4 : 1) + "px",
+            height: hit * (i === 4 ? 0.86 : i === 1 ? 1.4 : 1) + "px",
           });
       }
       object.visible =
@@ -425,15 +438,16 @@ export async function start(track: (e: string, v?: string) => void) {
       );
       object.rotation.set(
         r + focus * rx,
-        t + focus * ry + phase * 0.044,
-        z + phase * 0.029,
+        t + focus * ry + phase * 0.115,
+        z + phase * 0.055,
       );
-      k = lerp(k, unit * [0.213, 0.26, 0.192, 0.305, 0.114, 0.114][i], focus);
+      k = lerp(k, unit * [0.213, 0.26, 0.192, 0.185, 0.114, 0.114][i], focus);
       const squash = still ? 0 : energy * 0.054 + (1 - spring) * 0.22;
       object.scale.set(k * (1 - squash), k * (1 + squash), k);
     }
-    renderer.render(scene, camera);
-    if (software) pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (cpu) cpu.render(scene);
+    else renderer!.render(scene, camera);
+
     document.body.classList.add("ready");
     dirty = false;
     previous = scroll;

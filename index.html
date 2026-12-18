@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dentist — стоматологическая клиника</title>
+    <meta
+      name="description"
+      content="Лечение зубов, элайнеры, виниры и имплантация. Познакомьтесь с методами лечения на интерактивных 3D-моделях."
+    />
+    <meta property="og:title" content="Dentist — стоматологическая клиника" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta
+      property="og:description"
+      content="От реставрации до изменения прикуса. Стоматология в 3D."
+    />
+    <link rel="icon" href="/mark.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Dentist",
+        "name": "Dentist",
+        "medicalSpecialty": "Dentistry"
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#booking">Перейти к записи</a>
+    <canvas aria-hidden="true"></canvas>
+    <header>
+      <a class="brand" href="#home"
+        ><img
+          src="/mark.svg"
+          alt="Dentist"
+          width="46"
+          height="46"
+        />Стоматологическая<br />клиника</a
+      >
+      <nav>
+        <a href="#about">О клинике</a><a href="#align">Элайнеры</a
+        ><a href="#care">Услуги</a>
+      </nav>
+      <a
+        id="phone"
+        href="#booking"
+        aria-label="Перейти к записи, +7 495 000 00 00"
+        >+7 (495) 000-00-00 <i>↗</i></a
+      >
+    </header>
+    <main>
+      <section id="home">
+        <div class="mask"><h1>Dentist</h1></div>
+        <div class="objects" aria-label="Осмотреть модели"></div>
+        <a class="scroll" href="#about"><span>↓</span>Листайте вниз</a>
+        <a class="pill primary" href="#booking"
+          ><span>Записаться <i>↗</i></span></a
+        >
+        <button
+          id="pause"
+          aria-label="Остановить анимацию"
+          aria-pressed="false"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M4 2h3v12H4zm5 0h3v12H9z" />
+          </svg>
+        </button>
+      </section>
+      <section id="about">
+        <div class="copy right">
+          <small>01 / Клиника</small>
+          <h2>Сохранить<br />свой зуб</h2>
+          <p>
+            В Dentist лечим кариес, восстанавливаем сколы и исправляем прикус.
+            Начинаем с осмотра и снимков по показаниям.
+          </p>
+          <p class="note">
+            3D-пример реставрации. Потяните розовую ленту вверх или вниз.
+          </p>
+          <label class="compare"
+            >До<input
+              type="range"
+              min="0"
+              max="100"
+              value="50"
+              aria-label="Доля восстановленного зуба"
+            />После</label
+          >
+        </div>
+        <div id="drag" aria-hidden="true"></div>
+      </section>
+      <section id="align">
+        <div class="copy">
+          <small>02 / Ортодонтия</small>
+          <h2>Элайнеры</h2>
+          <p>
+            Прозрачные съёмные капы постепенно перемещают зубы. Каждую пару
+            изготавливают по цифровому плану лечения.
+          </p>
+          <a class="pill" href="#booking"
+            ><span>Консультация <i>↗</i></span></a
+          >
+        </div>
+      </section>
+      <section id="care">
+        <div class="copy">
+          <small>03 / Услуги</small>
+          <h2>Разные <br />случаи</h2>
+        </div>
+        <div class="copy right services">
+          <details open>
+            <summary>Терапия</summary>
+            Лечим кариес и каналы, восстанавливаем форму зуба.
+          </details>
+          <details>
+            <summary>Имплантация</summary>
+            Замещаем утраченный зуб имплантом с коронкой.
+          </details>
+          <details>
+            <summary>Виниры</summary>
+            Корректируем форму и оттенок зубов тонкими керамическими накладками.
+          </details>
+        </div>
+      </section>
+      <section id="booking">
+        <div class="copy">
+          <small>04 / Запись</small>
+          <h2>Записаться</h2>
+          <form method="post">
+            <label
+              >Имя<input
+                name="name"
+                autocomplete="given-name"
+                required
+                pattern=".*\S.*"
+                maxlength="60"
+                aria-describedby="name-error"
+              /><span id="name-error" class="error" hidden
+                >Введите имя</span
+              ></label
+            >
+            <label
+              >Телефон<input
+                type="tel"
+                name="tel"
+                autocomplete="tel"
+                required
+                placeholder="+7 (___) ___-__-__"
+                pattern="\+7 \([0-9]{3}\) [0-9]{3}-[0-9]{2}-[0-9]{2}"
+                aria-describedby="tel-error"
+              /><span id="tel-error" class="error" hidden
+                >Введите 10 цифр после +7</span
+              ></label
+            >
+            <label
+              >Услуга<select name="service">
+                <option>Консультация</option>
+                <option>Терапия</option>
+                <option>Элайнеры</option>
+                <option>Имплантация</option>
+                <option>Виниры</option>
+              </select></label
+            >
+            <label
+              >Удобное время или комментарий<input
+                name="comment"
+                maxlength="250"
+            /></label>
+            <label class="consent"
+              ><input
+                type="checkbox"
+                required
+                aria-describedby="consent-error"
+              /><span
+                >Соглашаюсь на
+                <a href="/privacy" target="_blank"
+                  >обработку персональных данных</a
+                ><span id="consent-error" class="error" hidden
+                  >Подтвердите согласие</span
+                ></span
+              ></label
+            >
+            <button class="pill">
+              <span>Проверить заявку <i>↗</i></span>
+            </button>
+            <p class="note" role="status">Демоформа. Данные не отправляются.</p>
+          </form>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href="/privacy">Политика конфиденциальности</a
+      ><a href="/clinic">Сведения о медицинской организации</a
+      ><a href="/cookies">Использование cookie</a>
+      <p>Имеются противопоказания. Необходима консультация специалиста</p>
+    </footer>
+    <aside hidden>
+      Используем&nbsp;<a href="/cookies" target="_blank">cookie</a
+      ><button class="pill"><span>Принять</span></button
+      ><button class="dismiss" aria-label="Закрыть без принятия">×</button>
+    </aside>
+    <dialog aria-label="Осмотр модели">
+      <button aria-label="Закрыть">×</button>
+      <p>Вращайте мышью, касанием или стрелками</p>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
